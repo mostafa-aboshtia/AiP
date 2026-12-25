@@ -1,42 +1,38 @@
 # Maze AI Game
 
-An AI Principles team project combining manual maze navigation and classical search algorithms on a randomly generated grid (20x20 by default) with a **Tkinter** GUI[cite: 2].
+An interactive Python and Tkinter maze game and search-algorithm visualizer. Play manually with the arrow keys or animate classic AI search algorithms while tracking live metrics and step-by-step logs.
+
+## Overview
+
+`maze_ai_game.py` builds a `MazeProblem` environment on a 20×20 grid by default, generates solvable random mazes using BFS reachability verification, and renders both manual movement and algorithm animations inside a Tkinter GUI.
+
+## Algorithms Included
+
+- **BFS** (`bfs`): Breadth-First Search
+- **DFS** (`dfs`): Depth-First Search
+- **DLS** (`dls`, default `limit=60`): Depth-Limited Search tracking node depths and stopping expansion at the depth limit
+- **A\*** (`a_star`): Informed search using Manhattan distance (`heuristic`)
+- **Hill Climbing** (`hill_climbing`, `max_sideways=30`): Local search with sideways-move tolerance
+- **Greedy** (`greedy`): Greedy Best-First Search guided by Manhattan distance
 
 ## Features
 
-- **Solvable maze generation:** `MazeProblem` verifies reachability from `(0, 0)` to `(rows-1, cols-1)` before accepting a grid[cite: 2].
-- **Manual play:** Move with the arrow keys (`Up`, `Down`, `Left`, `Right`) with a step counter[cite: 2].
-- **Search visualization:** Animates explored cells and highlights the final path[cite: 2].
+- Solvable random maze generation with configurable `rows`, `cols`, `wall_prob`, and optional `seed`
+- Manual navigation from `(0, 0)` to `(rows - 1, cols - 1)` using `Up`, `Down`, `Left`, and `Right`
+- Real-time canvas coloring for walls, visited cells, current frontier/node, final path, start, goal, and player
+- Side log panel printing cell coordinates, heuristic values, neighbor counts, final `get_path()`, `path_cost()`, and `measure_time()`
+- Controls for **Solve**, **New Maze**, and **Reset**
 
-## Algorithms
+## Project Structure
 
-| Algorithm | Core Idea | Notes |
-| :--- | :--- | :--- |
-| **BFS** | Breadth-first search | Shortest path on unweighted grids[cite: 2] |
-| **DFS** | Depth-first search | Fast exploration; path is not guaranteed shortest[cite: 2] |
-| **A\*** | `g(n) + h(n)` with Manhattan distance | Balances actual cost and heuristic estimate[cite: 2] |
-| **Hill Climbing** | Steepest ascent (`max_sideways=30`) | Can hit local optima and return `None`[cite: 2] |
-| **Greedy** | Lowest `h(n)` first | Fast, but not guaranteed optimal[cite: 2] |
+- `maze_ai_game.py`: Problem definition, search algorithms, timing/cost helpers, and Tkinter `App`
+- `requirements.txt`: Standard-library note (no external PyPI dependencies)
+- `.gitignore`: Ignores virtual environments and Python cache artifacts
 
-## Running
+## Installation & Running
 
-Uses Python's standard library and `tkinter` only (no `requirements.txt` needed)[cite: 2]:
+1. Ensure Python 3.x is installed along with Tkinter (on Arch Linux, install `tk` if missing: `sudo pacman -S tk`).
+2. Run the app:
 
 ```bash
 python maze_ai_game.py
-```
-
-### Controls
-- **Solve:** Run the selected algorithm and animate explored cells + path[cite: 2].
-- **New Maze:** Generate a new solvable maze[cite: 2].
-- **Reset:** Reset player position and move count[cite: 2].
-
-## Team Ownership
-
-- **Problem (`MazeProblem`, `get_path`):** Shared[cite: 2]
-- **BFS:** Member 1[cite: 2]
-- **DFS:** Member 2[cite: 2]
-- **A\*:** Member 3[cite: 2]
-- **Hill Climbing:** Member 4[cite: 2]
-- **Greedy:** Member 5[cite: 2]
-- **GUI (`run_gui`):** GUI owner[cite: 2]
