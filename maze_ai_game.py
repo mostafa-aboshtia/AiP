@@ -106,6 +106,28 @@ def dfs(p):
     return None, order
 
 
+def dls(p, limit=60):
+    parent = {p.start: None}
+    depth = {p.start: 0}
+    stack = [(p.start, 0)]
+    order = []
+    while stack:
+        s, d = stack.pop()
+        if d > depth[s]:
+            continue
+        order.append(s)
+        if p.is_goal(s):
+            return get_path(parent, s), order
+        if d == limit:
+            continue
+        for n, _ in p.get_neighbors(s):
+            if n not in depth or d + 1 < depth[n]:
+                depth[n] = d + 1
+                parent[n] = s
+                stack.append((n, d + 1))
+    return None, order
+
+
 def a_star(p):
     parent = {p.start: None}
     g = {p.start: 0}
@@ -185,6 +207,7 @@ def path_cost(path, step_cost=1):
 ALGORITHMS = {
     "BFS": bfs,
     "DFS": dfs,
+    "DLS": dls,
     "A*": a_star,
     "Hill Climbing": hill_climbing,
     "Greedy": greedy,
