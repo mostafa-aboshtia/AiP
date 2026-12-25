@@ -1,26 +1,10 @@
-"""
-AI Principles Project - Maze Game
-=================================
-Algorithms: BFS, DFS, A*, Hill Climbing, Greedy
-GUI: Tkinter (bonus)
-
-File layout (each team member can own one section):
-  1) Problem      -> shared: get_neighbors(), heuristic(), get_path()
-  2) BFS          -> member 1
-  3) DFS          -> member 2
-  4) A*           -> member 3
-  5) Hill Climbing-> member 4
-  6) Greedy       -> member 5
-  7) GUI          -> one member
-Run:  python maze_ai_game.py
-"""
 import random
 import heapq
+import time
+import tkinter as tk
 from collections import deque
+from tkinter import ttk, messagebox
 
-# =====================================================================
-# 1) PROBLEM (shared by all algorithms)
-# =====================================================================
 MOVES = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
 
 
@@ -55,7 +39,6 @@ class MazeProblem:
                     q.append(n)
         return False
 
-    # ---- functions every algorithm uses ----
     def is_goal(self, s):
         return s == self.goal
 
@@ -64,13 +47,11 @@ class MazeProblem:
         return 0 <= r < self.rows and 0 <= c < self.cols and s not in self.walls
 
     def step(self, s, move):
-        """Apply a move; stay in place if blocked."""
         dr, dc = MOVES[move]
         n = (s[0] + dr, s[1] + dc)
         return n if self.valid(n) else s
 
     def get_neighbors(self, s):
-        """Children of a state: list of (state, move)."""
         out = []
         for m, (dr, dc) in MOVES.items():
             n = (s[0] + dr, s[1] + dc)
@@ -79,12 +60,10 @@ class MazeProblem:
         return out
 
     def heuristic(self, s):
-        """Manhattan distance to goal."""
         return abs(s[0] - self.goal[0]) + abs(s[1] - self.goal[1])
 
 
 def get_path(parent, state):
-    """Rebuild path from start to `state` using a parent dict."""
     path = []
     while state is not None:
         path.append(state)
@@ -92,11 +71,6 @@ def get_path(parent, state):
     return path[::-1]
 
 
-# Each algorithm returns: (path or None, visited_order list)
-
-# =====================================================================
-# 2) BFS
-# =====================================================================
 def bfs(p):
     parent = {p.start: None}
     q = deque([p.start])
@@ -113,9 +87,6 @@ def bfs(p):
     return None, order
 
 
-# =====================================================================
-# 3) DFS
-# =====================================================================
 def dfs(p):
     parent = {p.start: None}
     stack = [p.start]
@@ -135,9 +106,6 @@ def dfs(p):
     return None, order
 
 
-# =====================================================================
-# 4) A*
-# =====================================================================
 def a_star(p):
     parent = {p.start: None}
     g = {p.start: 0}
@@ -160,10 +128,6 @@ def a_star(p):
     return None, order
 
 
-# =====================================================================
-# 5) Hill Climbing (steepest ascent + sideways moves limit)
-#    Can get stuck in local optimum -> returns None (that's expected)
-# =====================================================================
 def hill_climbing(p, max_sideways=30):
     cur = p.start
     path, order = [cur], [cur]
@@ -175,7 +139,7 @@ def hill_climbing(p, max_sideways=30):
             return None, order
         best = min(cands, key=p.heuristic)
         if p.heuristic(best) > p.heuristic(cur):
-            return None, order            # local optimum
+            return None, order
         if p.heuristic(best) == p.heuristic(cur):
             sideways += 1
             if sideways > max_sideways:
@@ -189,11 +153,6 @@ def hill_climbing(p, max_sideways=30):
     return path, order
 
 
-# =====================================================================
-# 6) Greedy Best-First Search
-#    Always expands the cell closest to the goal (lowest heuristic).
-#    Fast, but the path is not guaranteed to be the shortest.
-# =====================================================================
 def greedy(p):
     parent = {p.start: None}
     pq = [(p.heuristic(p.start), p.start)]
@@ -210,6 +169,19 @@ def greedy(p):
     return None, order
 
 
+def measure_time(algorithm, problem):
+    start = time.perf_counter()
+    path, order = algorithm(problem)
+    elapsed = (time.perf_counter() - start) * 1000
+    return path, order, elapsed
+
+
+def path_cost(path, step_cost=1):
+    if not path:
+        return None
+    return (len(path) - 1) * step_cost
+
+
 ALGORITHMS = {
     "BFS": bfs,
     "DFS": dfs,
@@ -218,126 +190,149 @@ ALGORITHMS = {
     "Greedy": greedy,
 }
 
-# =====================================================================
-# 7) GUI (Tkinter)
-# =====================================================================
-def run_gui():
-    import tkinter as tk
-    from tkinter import ttk, messagebox
+CELL = 28
 
-    CELL = 28
 
-    class App:
-        def __init__(self, root):
-            self.root = root
-            root.title("Maze AI Game")
-            self.problem = MazeProblem()
-            self.player = self.problem.start
-            self.moves_count = 0
+class App:
+    def __init__(self, root):
+        self.root = root
+        root.title("Maze AI Game")
+        self.problem = MazeProblem()
+        self.player = self.problem.start
+        self.moves = 0
+        self.anim_id = None
+
+        top = tk.Frame(root)
+        top.pack(pady=6)
+        self.algo = tk.StringVar(value="BFS")
+        ttk.Combobox(top, textvariable=self.algo, values=list(ALGORITHMS),
+                     state="readonly", width=14).pack(side="left", padx=4)
+        for text, cmd in (("Solve", self.solve), ("New Maze", self.new_maze),
+                          ("Reset", self.reset)):
+            tk.Button(top, text=text, command=cmd).pack(side="left", padx=4)
+
+        self.stats = tk.Label(root, font=("Arial", 11, "bold"))
+        self.stats.pack(pady=4)
+
+        body = tk.Frame(root)
+        body.pack(padx=8, pady=6)
+        self.canvas = tk.Canvas(body, width=self.problem.cols * CELL,
+                                height=self.problem.rows * CELL, bg="white")
+        self.canvas.pack(side="left")
+        self.log_box = tk.Text(body, width=52, height=34, font=("Courier", 9))
+        self.log_box.pack(side="left", fill="y", padx=(8, 0))
+        bar = tk.Scrollbar(body, command=self.log_box.yview)
+        bar.pack(side="left", fill="y")
+        self.log_box.config(yscrollcommand=bar.set)
+
+        for key, m in (("<Up>", "U"), ("<Down>", "D"),
+                       ("<Left>", "L"), ("<Right>", "R")):
+            root.bind(key, lambda e, m=m: self.move(m))
+        self.reset()
+
+    def log(self, text):
+        self.log_box.insert("end", text + "\n")
+        self.log_box.see("end")
+
+    def describe(self, s):
+        nbrs = self.problem.get_neighbors(s)
+        self.log(f"Cell {s}  h = {self.problem.heuristic(s)}")
+        self.log(f"  get_neighbors -> {len(nbrs)}")
+        for n, m in nbrs:
+            self.log(f"    {m}: {n}  h = {self.problem.heuristic(n)}")
+        return len(nbrs)
+
+    def draw(self, visited=(), path=(), current=None):
+        self.canvas.delete("all")
+        p = self.problem
+        colors = {}
+        colors.update({s: "#333" for s in p.walls})
+        colors.update({s: "#bfe3ff" for s in visited})
+        colors.update({s: "#ffd966" for s in path})
+        colors[p.start] = "#7fd37f"
+        colors[p.goal] = "#ff7f7f"
+        colors[self.player] = "#3a6fe0"
+        if current:
+            colors[current] = "#ff9f1c"
+        for r in range(p.rows):
+            for c in range(p.cols):
+                self.canvas.create_rectangle(
+                    c * CELL, r * CELL, (c + 1) * CELL, (r + 1) * CELL,
+                    fill=colors.get((r, c), "white"), outline="#ddd")
+
+    def stop(self):
+        if self.anim_id:
+            self.root.after_cancel(self.anim_id)
             self.anim_id = None
 
-            top = tk.Frame(root)
-            top.pack(pady=6)
-            self.algo_var = tk.StringVar(value="BFS")
-            ttk.Combobox(top, textvariable=self.algo_var, values=list(ALGORITHMS),
-                         state="readonly", width=14).pack(side="left", padx=4)
-            tk.Button(top, text="Solve", command=self.solve).pack(side="left", padx=4)
-            tk.Button(top, text="New Maze", command=self.new_maze).pack(side="left", padx=4)
-            tk.Button(top, text="Reset", command=self.reset).pack(side="left", padx=4)
+    def reset(self):
+        self.stop()
+        self.player = self.problem.start
+        self.moves = 0
+        self.log_box.delete("1.0", "end")
+        self.stats.config(text="Use arrow keys, or choose an algorithm and press Solve")
+        self.draw()
 
-            self.canvas = tk.Canvas(root, width=self.problem.cols * CELL,
-                                    height=self.problem.rows * CELL, bg="white")
-            self.canvas.pack(padx=8)
-            self.info = tk.Label(root, text="Use arrow keys to play, or pick an algorithm",
-                                 anchor="w")
-            self.info.pack(fill="x", padx=8, pady=6)
+    def new_maze(self):
+        self.stop()
+        self.problem.generate()
+        self.reset()
 
-            root.bind("<Up>", lambda e: self.move("U"))
-            root.bind("<Down>", lambda e: self.move("D"))
-            root.bind("<Left>", lambda e: self.move("L"))
-            root.bind("<Right>", lambda e: self.move("R"))
-            self.draw()
+    def move(self, m):
+        if self.anim_id:
+            return
+        n = self.problem.step(self.player, m)
+        if n == self.player:
+            return
+        self.player = n
+        self.moves += 1
+        self.draw()
+        count = self.describe(n)
+        self.stats.config(text=f"Moves: {self.moves} | Neighbors here: {count}")
+        if self.problem.is_goal(n):
+            messagebox.showinfo("You win!", f"Solved in {self.moves} moves")
 
-        # ---- drawing ----
-        def cell(self, s, color):
-            r, c = s
-            self.canvas.create_rectangle(c * CELL, r * CELL, (c + 1) * CELL,
-                                         (r + 1) * CELL, fill=color, outline="#ddd")
+    def solve(self):
+        self.reset()
+        name = self.algo.get()
+        path, order, elapsed = measure_time(ALGORITHMS[name], self.problem)
+        cost = path_cost(path)
+        order = list(dict.fromkeys(order))
+        total = 0
 
-        def draw(self, visited=(), path=()):
-            self.canvas.delete("all")
-            p = self.problem
-            for r in range(p.rows):
-                for c in range(p.cols):
-                    self.cell((r, c), "#333" if (r, c) in p.walls else "white")
-            for s in visited:
-                self.cell(s, "#bfe3ff")
-            for s in path:
-                self.cell(s, "#ffd966")
-            self.cell(p.start, "#7fd37f")
-            self.cell(p.goal, "#ff7f7f")
-            self.cell(self.player, "#3a6fe0")
-
-        # ---- manual play ----
-        def move(self, m):
-            if self.anim_id:
+        def animate(i=0):
+            nonlocal total
+            if i < len(order):
+                s = order[i]
+                self.log(f"--- Step {i + 1} ---")
+                total += self.describe(s)
+                self.draw(visited=order[:i + 1], current=s)
+                self.stats.config(
+                    text=f"{name} | Visited: {i + 1} | Neighbors checked: {total}\n"
+                         f"Time: {elapsed:.3f} ms")
+                self.anim_id = self.root.after(60, animate, i + 1)
                 return
-            n = self.problem.step(self.player, m)
-            if n != self.player:
-                self.player = n
-                self.moves_count += 1
-                self.draw()
-                self.info.config(text=f"Moves: {self.moves_count}")
-                if self.problem.is_goal(n):
-                    messagebox.showinfo("You win!", f"Solved in {self.moves_count} moves")
+            self.anim_id = None
+            self.draw(visited=order, path=path or ())
+            if path:
+                length = len(path) - 1
+                self.log("\n=== get_path() result ===")
+                self.log(" -> ".join(map(str, path)))
+                self.log(f"path_cost() -> {cost}")
+                self.log(f"measure_time() -> {elapsed:.3f} ms")
+            else:
+                length = "no solution"
+                self.log("\nNo path found")
+            self.stats.config(
+                text=f"{name} | Visited: {len(order)} | "
+                     f"Neighbors checked: {total} | Path length: {length}\n"
+                     f"Time: {elapsed:.3f} ms | "
+                     f"Cost: {cost if path else 'no solution'}")
 
-        def reset(self):
-            self.stop_anim()
-            self.player = self.problem.start
-            self.moves_count = 0
-            self.draw()
-            self.info.config(text="Reset")
-
-        def new_maze(self):
-            self.stop_anim()
-            self.problem.generate()
-            self.reset()
-
-        def stop_anim(self):
-            if self.anim_id:
-                self.root.after_cancel(self.anim_id)
-                self.anim_id = None
-
-        # ---- run algorithm ----
-        def solve(self):
-            self.reset()
-            name = self.algo_var.get()
-            path, order = ALGORITHMS[name](self.problem)
-            order = list(dict.fromkeys(order))        # unique, keep order
-            step = max(1, len(order) // 150)
-            idx = [0]
-
-            def animate():
-                i = idx[0]
-                self.draw(visited=order[:i])
-                if i < len(order):
-                    idx[0] += step
-                    self.anim_id = self.root.after(15, animate)
-                else:
-                    self.anim_id = None
-                    self.draw(visited=order, path=path or ())
-                    if path:
-                        self.info.config(text=f"{name}: path length {len(path)-1}, "
-                                              f"explored {len(order)} cells")
-                    else:
-                        self.info.config(text=f"{name}: no solution found "
-                                              f"(explored {len(order)} cells)")
-            animate()
-
-    root = tk.Tk()
-    App(root)
-    root.mainloop()
+        animate()
 
 
 if __name__ == "__main__":
-    run_gui()
+    root = tk.Tk()
+    App(root)
+    root.mainloop()
